@@ -1,0 +1,13 @@
+# Render blueprint for the online demo of the PetHaven API (free plan).
+# Runs the "demo" profile: in-memory H2 database with sample data, no MySQL needed.
+# The site root opens Swagger UI, where the API can be tried in the browser.
+services:
+  - type: web
+    name: pethaven-demo-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /v3/api-docs
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: demo

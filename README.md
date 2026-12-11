@@ -37,6 +37,19 @@ stateDiagram-v2
     ADOPTED --> [*]
 ```
 
+## Live demo
+
+**Try the API in your browser: https://pethaven-demo-api.onrender.com** (opens Swagger UI)
+
+Click **Authorize**, log in, then open any endpoint and press **Try it out**.
+
+| Login | Email | Password |
+|---|---|---|
+| User | demo@pethaven.com | demo@123 |
+| Admin | admin@pethaven.com | admin@123 |
+
+Runs on Render's free plan, so the first request after a quiet spell can take up to a minute. The online demo uses the `demo` Spring profile: an in-memory H2 database filled with sample animals on every start (`DemoData.java`), so it needs no MySQL server and resets itself.
+
 ## Features
 
 - **Register and log in** with email and password. Passwords are stored hashed with BCrypt.

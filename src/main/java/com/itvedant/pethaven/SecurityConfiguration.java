@@ -27,6 +27,8 @@ public class SecurityConfiguration {
             .authorizeHttpRequests(auth -> auth
                 // Public
                 .requestMatchers("/users/register", "/error").permitAll()
+                // API documentation (Swagger UI)
+                .requestMatchers("/", "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
 
                 // Login (needs email + password)
                 .requestMatchers("/users/login").authenticated()
