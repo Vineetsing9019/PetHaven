@@ -1,6 +1,7 @@
 package com.itvedant.pethaven.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -14,7 +15,9 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.itvedant.pethaven.models.User;
 import com.itvedant.pethaven.models.UserDto;
@@ -50,12 +53,12 @@ class UserServiceTest {
     }
 
     @Test
-    void register_emailAlreadyUsed_doesNotSaveAgain() {
+    void register_emailAlreadyUsed_isRefusedWith409() {
         when(userRepository.findByEmail("asha@example.com")).thenReturn(Optional.of(new User()));
 
-        String message = userService.register(newUser());
+        ResponseStatusException e = assertThrows(ResponseStatusException.class, () -> userService.register(newUser()));
 
-        assertEquals("Email already registered", message);
+        assertEquals(HttpStatus.CONFLICT, e.getStatusCode());
         verify(userRepository, never()).save(any());
     }
 
