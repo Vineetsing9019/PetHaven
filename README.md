@@ -4,11 +4,33 @@ A REST API for an animal shelter. People register, browse the animals and send a
 
 Built with **Java 17, Spring Boot, Spring Security, Spring Data JPA, Spring Data REST and MySQL**.
 
+[![CI](https://github.com/Vineetsing9019/PetHaven/actions/workflows/ci.yml/badge.svg)](https://github.com/Vineetsing9019/PetHaven/actions/workflows/ci.yml)
 ![Java 17](https://img.shields.io/badge/Java-17-orange?logo=openjdk&logoColor=white)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1-6db33f?logo=springboot&logoColor=white)
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-BCrypt%20%2B%20roles-6db33f?logo=springsecurity&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL-4479a1?logo=mysql&logoColor=white)
 ![Tests](https://img.shields.io/badge/tests-JUnit%205%20%2B%20Mockito-25a162)
+![Swagger](https://img.shields.io/badge/docs-Swagger%20UI-85ea2d?logo=swagger&logoColor=black)
+![Docker](https://img.shields.io/badge/Docker%20Compose-MySQL%20%2B%20API-2496ed?logo=docker&logoColor=white)
+
+<p align="center"><img src="docs/swagger-ui.png" alt="Swagger UI of the PetHaven API: animals, adoption and user endpoints, with the Authorize button for HTTP Basic login" width="820"></p>
+
+<sub>Swagger UI of the API running locally (`http://localhost:8080` opens it).</sub>
+
+## Architecture
+
+```mermaid
+flowchart LR
+    C["Client<br/>Swagger UI · Postman · curl"] -->|HTTP + Basic auth| S["Spring Security<br/>BCrypt · USER / ADMIN rules"]
+    S --> AC["AdoptionController<br/>UserController"]
+    S --> DR["Spring Data REST<br/>/animals · /categories"]
+    AC --> SV["AdoptionService · UserService<br/>(business rules, 400 / 404 / 409)"]
+    SV --> R["JPA repositories"]
+    DR --> R
+    S -.->|loads users by email| U["MyUserDetailsService"]
+    U --> R
+    R --> DB[("MySQL<br/>(H2 in the demo profile)")]
+```
 
 ### How an adoption works
 
@@ -52,13 +74,13 @@ Runs on Render's free plan, so the first request after a quiet spell can take up
 
 ## Features
 
-- **Register and log in** with email and password. Passwords are stored hashed with BCrypt.
+- **Register and log in** with email and password. Passwords are stored hashed with BCrypt, and an email that is already registered is refused (409).
 - **Two roles:** a USER can browse animals and send adoption requests; an ADMIN manages animals and categories and decides on requests.
 - **Adoption workflow with rules:**
   - A request can only be sent for an animal that is `AVAILABLE`; the animal becomes `PENDING`.
   - Approving a request marks the animal `ADOPTED`; rejecting it makes the animal `AVAILABLE` again.
   - A request that was already decided can't be approved or rejected twice.
-- **Clear errors:** 404 when an animal, user or request doesn't exist, and 400 when a rule is broken.
+- **Clear errors:** 404 when an animal, user or request doesn't exist, 400 when a rule is broken, 409 for a duplicate email, 401 without a login and 403 for the wrong role.
 - **Animals and categories** come with full CRUD from Spring Data REST (paging and sorting included). The user and request tables are kept private.
 
 ## API
@@ -117,7 +139,12 @@ src/main/java/com/itvedant/pethaven
 ├── repositories/    JPA repositories (animals and categories exposed by Spring Data REST)
 ├── models/          Animal, Category, AdoptionRequest, User, UserDto
 ├── SecurityConfiguration.java   role rules, BCrypt, HTTP Basic
-└── MyUserDetailsService.java    loads users by email for Spring Security
+├── MyUserDetailsService.java    loads users by email for Spring Security
+├── OpenApiConfig.java           Swagger UI settings (HTTP Basic "Authorize")
+└── DemoData.java                sample data for the demo profile
+docs/postman/                    Postman collection (18 requests, 31 checks)
+.github/workflows/ci.yml         build and tests on every push
+docker-compose.yml               MySQL + API in containers
 ```
 
 ## Run it locally
@@ -134,7 +161,7 @@ export DB_PASSWORD=your_mysql_password      # Windows PowerShell: $env:DB_PASSWO
 ./mvnw spring-boot:run                      # Windows: mvnw.cmd spring-boot:run
 ```
 
-The `pethaven_db` database and its tables are created on first start. The API runs at `http://localhost:8080`.
+The `pethaven_db` database and its tables are created on first start. The API runs at `http://localhost:8080`, and opening that address shows Swagger UI.
 
 Everyone who registers is a USER. To make an admin, change the role in MySQL:
 
@@ -142,19 +169,47 @@ Everyone who registers is a USER. To make an admin, change the role in MySQL:
 UPDATE users SET role = 'ROLE_ADMIN' WHERE email = 'admin@example.com';
 ```
 
-## Tests
-
-Unit tests with **JUnit 5 and Mockito** cover the adoption rules and registration (8 tests). The repositories are mocked, so they run without a database:
+### Without MySQL (demo profile)
 
 ```bash
-./mvnw test -Dtest="*ServiceTest"
+./mvnw spring-boot:run -Dspring-boot.run.profiles=demo
 ```
+
+Uses an in-memory H2 database with the sample animals and the demo logins from the table above.
+
+### With Docker Compose (MySQL + API)
+
+```bash
+cp .env.example .env        # then set your own DB_PASSWORD in .env (never committed)
+docker compose up --build
+```
+
+MySQL 8.4 starts first (on port 3307 of your computer), the API waits for its health check and runs on port 8080.
+
+## Try it with Postman
+
+[`docs/postman/PetHaven.postman_collection.json`](docs/postman/PetHaven.postman_collection.json) has every endpoint with checks: 18 requests and 31 assertions, run in order (register → log in → browse → ask to adopt → admin approves), plus the 401, 403, 400, 404 and 409 cases. Import it into Postman, or run it from the terminal against the demo profile:
+
+```bash
+postman collection run docs/postman/PetHaven.postman_collection.json --env-var baseUrl=http://localhost:8080
+```
+
+It registers a new email on every run, so it can be run again on the same server.
+
+## Tests
+
+```bash
+./mvnw test
+```
+
+9 tests. Unit tests with **JUnit 5 and Mockito** cover the adoption rules and registration (8 tests, repositories mocked), and one test starts the whole application on the in-memory database. No MySQL is needed, so the same command runs in **GitHub Actions** on every push (see the CI badge).
 
 - A request for an available animal is saved as PENDING and holds the animal
 - A request for an animal that is not available is refused (400), and an unknown animal gives 404
 - Approving marks the animal ADOPTED; rejecting makes it AVAILABLE again
 - A request that was already decided can't be approved again
-- Registering hashes the password, gives the USER role and refuses a duplicate email
+- Registering hashes the password, gives the USER role and refuses a duplicate email (409)
+- The application starts with all its beans (Spring context test)
 
 ## What I learned
 
@@ -166,5 +221,5 @@ Unit tests with **JUnit 5 and Mockito** cover the adoption rules and registratio
 
 ## Next steps
 
-- Swagger (OpenAPI) documentation
 - JWT login and a React front end
+- Integration tests against a real MySQL (Testcontainers)
