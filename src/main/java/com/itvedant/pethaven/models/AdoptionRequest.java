@@ -6,10 +6,18 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 
 @Entity
+// Indexes on the columns we filter and join by: user_id ("my requests"), animal_id, and status
+@Table(name = "adoption_request", indexes = {
+        @Index(name = "idx_adoption_user", columnList = "user_id"),
+        @Index(name = "idx_adoption_animal", columnList = "animal_id"),
+        @Index(name = "idx_adoption_status", columnList = "status")
+})
 public class AdoptionRequest {
 
     @Id
